@@ -62,8 +62,42 @@ jobs:
             echo "Release $TAG already exists; refusing to replace its assets."
             exit 0
           fi
+          OBS_VERSION="$(sed -nE 's/^project\(fplayback-youtube VERSION ([0-9]+\.[0-9]+\.[0-9]+) LANGUAGES CXX\)$/\1/p' obs-plugin/CMakeLists.txt)"
+          test -n "$OBS_VERSION"
+          OBS_DIR="dist/obs-assets"
+          mkdir -p "$OBS_DIR"
+          OBS_ASSETS=()
+          for VARIANT in '' '-OBS33'; do
+            SETUP="fKey-Playback-OBS-Plugin-Setup-${OBS_VERSION}${VARIANT}.exe"
+            ZIP="fplayback-youtube-${OBS_VERSION}${VARIANT}-windows-x64.zip"
+            OBS_ASSETS+=("$SETUP" "$SETUP.sha256" "$ZIP" "$ZIP.sha256")
+          done
+          PATTERNS=()
+          for ASSET in "${OBS_ASSETS[@]}"; do PATTERNS+=(--pattern "$ASSET"); done
+          PREVIOUS="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --dir "$OBS_DIR" "${PATTERNS[@]}" || true
+          for ASSET in "${OBS_ASSETS[@]}"; do
+            if [[ ! -s "$OBS_DIR/$ASSET" ]]; then
+              gh release download "obs-plugin-v${OBS_VERSION}" --repo "$GITHUB_REPOSITORY" \
+                --dir "$OBS_DIR" --skip-existing "${PATTERNS[@]}"
+              break
+            fi
+          done
+          OBS_FILES=()
+          for ASSET in "${OBS_ASSETS[@]}"; do
+            FILE="$OBS_DIR/$ASSET"
+            test -s "$FILE"
+            if [[ "$ASSET" != *.sha256 ]]; then
+              EXPECTED="$(awk 'NR == 1 { print $1 }' "$FILE.sha256")"
+              ACTUAL="$(sha256sum "$FILE" | cut -d' ' -f1)"
+              test "$EXPECTED" = "$ACTUAL"
+            fi
+            OBS_FILES+=("$FILE")
+          done
           gh release create "$TAG" "dist/Playback-${TAG}.zip" "dist/Playback-${TAG}.zip.sha256" \
+            "${OBS_FILES[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$(git rev-parse HEAD)" \
-            --title "fKey Playback ${TAG}" \
+            --title "fKey Playback ${TAG} + OBS Plugin ${OBS_VERSION}" \
+            --latest \
             --notes-file docs/RELEASE_NOTES.md

@@ -1,3 +1,11 @@
+# fKey Playback v1.8.1 + OBS Plugin 0.1.14
+
+This release includes the Playback Community station ZIP and the Windows x64 OBS plugin installers. Plugin **0.1.14** supports **OBS 33.0.0 through 33.0.3**, including CEF 150.0.30 on **33.0.2 and 33.0.3**. Use the installer ending in **-OBS33.exe** for OBS 33 and the installer without that suffix for OBS 32.2.2. Close OBS before running the plugin installer.
+
+For a manually started station, open **Settings → Updates**, check for updates, then choose **Install and restart**. For a station that starts with Windows, run **UPDATE-PLAYBACK.bat** from its installation folder. The new updater finds the highest stable station release with the official ZIP and checksum even when GitHub highlights a plugin release.
+
+---
+
 # fKey Playback v1.8.0 — Station updates
 
 Open **Settings → Updates** to see the installed and latest stable versions. For a manually started station, **Install and restart** downloads and verifies the official ZIP, then restarts Playback on the same port. For a Windows boot station, run **UPDATE-PLAYBACK.bat** in the installation folder. Schedule the restart between broadcasts.

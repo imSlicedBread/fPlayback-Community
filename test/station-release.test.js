@@ -9,13 +9,15 @@ import { compareStationVersions, downloadStationRelease, getLatestStationRelease
 const version = '1.10.0';
 const name = 'Playback-v1.10.0.zip';
 const base = 'https://github.com/imSlicedBread/fPlayback-Community/releases/download/v1.10.0/';
-const latest = 'https://api.github.com/repos/imSlicedBread/fPlayback-Community/releases/latest';
+const releasesURL = 'https://api.github.com/repos/imSlicedBread/fPlayback-Community/releases?per_page=50&page=';
 const bytes = Buffer.from('release contents');
 const sha = createHash('sha256').update(bytes).digest('hex');
 const checksum = `${sha}  ${name}\r\n`;
 const cdn = 'https://release-assets.githubusercontent.com/github-production-release-asset/file?sig=abc';
 
-function releaseFixture() {
+function releaseFixture(version = '1.10.0') {
+  const name = `Playback-v${version}.zip`;
+  const base = `https://github.com/imSlicedBread/fPlayback-Community/releases/download/v${version}/`;
   return {
     draft: false, prerelease: false, tag_name: 'v' + version,
     assets: [
@@ -32,7 +34,7 @@ async function tempArchive(t) {
 }
 
 const release = { version, name, size: bytes.length, digest: 'sha256:' + sha };
-const metadataFetch = fixture => async () => Response.json(fixture);
+const metadataFetch = fixture => async () => Response.json([fixture]);
 
 test('stable version comparison orders version components numerically', () => {
   assert.equal(compareStationVersions('1.10.0', '1.9.99'), 1);
@@ -45,10 +47,10 @@ test('stable version comparison orders version components numerically', () => {
 
 test('release selection accepts only published versioned station assets on the official repository', async () => {
   assert.deepEqual(await getLatestStationRelease({ fetchImpl: async (url, options) => {
-    assert.equal(url, latest);
+    assert.equal(url, releasesURL + '1');
     assert.equal(options.redirect, 'manual');
     assert.ok(options.signal instanceof AbortSignal);
-    return Response.json(releaseFixture());
+    return Response.json([releaseFixture()]);
   } }), release);
   for (const change of [
     f => { f.prerelease = true; },
@@ -65,6 +67,25 @@ test('release selection accepts only published versioned station assets on the o
     change(fixture);
     await assert.rejects(getLatestStationRelease({ fetchImpl: metadataFetch(fixture) }));
   }
+});
+
+test('station discovery ignores plugin releases and chooses the highest valid version across pages', async () => {
+  const plugin = { draft: false, prerelease: false, tag_name: 'obs-plugin-v0.1.14', assets: [] };
+  const incomplete = releaseFixture('2.0.0');
+  incomplete.assets.pop();
+  const calls = [];
+  const info = await getLatestStationRelease({ fetchImpl: async url => {
+    calls.push(url);
+    if (url === releasesURL + '1') {
+      return Response.json([plugin, incomplete, releaseFixture('1.9.9')], {
+        headers: { link: '<https://untrusted.example/releases>; rel="next"' }
+      });
+    }
+    assert.equal(url, releasesURL + '2');
+    return Response.json([releaseFixture(), releaseFixture('1.8.1')]);
+  } });
+  assert.deepEqual(info, release);
+  assert.deepEqual(calls, [releasesURL + '1', releasesURL + '2']);
 });
 
 test('downloads via the official asset CDN and verifies the named sidecar, digest and length', async t => {

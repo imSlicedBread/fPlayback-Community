@@ -61,8 +61,11 @@ function mockReleaseFeed(root, distribution) {
     globalThis.fetch = async (input, options) => {
       const url = new URL(input);
       if (url.protocol === 'http:' && url.hostname === '127.0.0.1') return fetchLocal(input, options);
-      if (url.href === 'https://api.github.com/repos/imSlicedBread/fPlayback-Community/releases/latest') {
-        return Response.json(${JSON.stringify(metadata)});
+      if (url.href === 'https://api.github.com/repos/imSlicedBread/fPlayback-Community/releases?per_page=50&page=1') {
+        return Response.json([
+          { draft: false, prerelease: false, tag_name: 'obs-plugin-v0.1.14', assets: [] },
+          ${JSON.stringify(metadata)}
+        ]);
       }
       if (url.href === ${JSON.stringify(base + asset + '.sha256')}) return new Response(${JSON.stringify(checksum)});
       if (url.href === ${JSON.stringify(base + asset)}) return new Response(fs.readFileSync(${JSON.stringify(zip)}));

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.1 — Station and OBS plugin release
+
+- Discover the highest stable station version with a verified download pair on GitHub, even when a plugin-only release has the Latest badge.
+- Publish the station ZIP and OBS plugin 0.1.14 together. The OBS 33 installer supports CEF 150.0.30 on OBS 33.0.2 and 33.0.3.
+
 ## v1.8.0 — Station updates
 
 - Check for new stable Community releases in Settings. Manually started stations can install a verified update and restart on the same port.

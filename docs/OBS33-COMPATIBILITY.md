@@ -1,5 +1,7 @@
 # OBS 33 compatibility — October 28, 2026
 
+For the compatibility matrix for plugin 0.1.14 and later, see the [OBS plugin setup guide](../obs-plugin/README.md#obs-32-and-obs-33-builds). The validation below covers the original OBS 33.0.0 build.
+
 ## Build targets
 
 Playback v1.7.12 ships plugin 0.1.10 with independent builds for OBS 32.2.2 / CEF 127.145.7 and OBS 33.0.0 / CEF 150.0.20 (both Windows x64 / Qt 6.11.1). The default installer targets OBS 32; the `-OBS33` installer targets OBS 33. Unsupported OBS/Qt/CEF combinations are rejected before replacement. API-hash checks remain enabled in the running plugin. Future OBS 33 patch releases are not automatically claimed as tested.

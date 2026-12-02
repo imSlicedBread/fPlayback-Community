@@ -1,4 +1,4 @@
-# fKey Playback OBS plugin — 0.1.13 — OBS 32 and OBS 33
+# fKey Playback OBS plugin — 0.1.14 — OBS 32 and OBS 33
 
 This native plugin opens a **normal YouTube watch page**, using OBS Browser's
 default browser context. It does not use an iframe or a Chrome extension. Sign
@@ -14,18 +14,19 @@ Browser Source embedded-player workflow has not been verified for members-only p
 
 ## OBS 32 and OBS 33 builds
 
-The plugin has separate Windows x64 builds. Installer 0.1.13 adds OBS 33.0.1 support. Use the installer matching your OBS version. Each build checks its matching CEF version and API hash.
+The plugin has separate Windows x64 builds. Installer 0.1.14 adds OBS 33.0.2 and 33.0.3 support to the same OBS 33 installer. The installer checks the OBS, Qt and CEF versions together. The plugin checks the CEF API hash before starting its browser.
 
-| OBS | Chromium / CEF | Installer |
+| OBS | CEF | Installer |
 | --- | --- | --- |
-| 32.2.2 / Qt 6.11.1 | Chromium 127.0.6533.120 / CEF 127.145.7 | `fKey-Playback-OBS-Plugin-Setup-0.1.13.exe` |
-| 33.0.0 or 33.0.1 / Qt 6.11.1 | Chromium 150.0.7871.252 / CEF 150.0.20 | `fKey-Playback-OBS-Plugin-Setup-0.1.13-OBS33.exe` |
+| 32.2.2 / Qt 6.11.1 | 127.145.7 | `fKey-Playback-OBS-Plugin-Setup-0.1.14.exe` |
+| 33.0.0 or 33.0.1 / Qt 6.11.1 | 150.0.20 | `fKey-Playback-OBS-Plugin-Setup-0.1.14-OBS33.exe` |
+| 33.0.2 or 33.0.3 / Qt 6.11.1 | 150.0.30 | `fKey-Playback-OBS-Plugin-Setup-0.1.14-OBS33.exe` |
 
 OBS 33 uses `core/obs-browser` for its built-in browser. This plugin still installs in the legacy third-party plugin folder supported by OBS 33. Neither installer replaces OBS, Chromium, or account data. The filtered child browser uses that OBS instance's existing global request context; no cookie copying, separate login store, extension or remote debugging port is introduced. OBS's own profile migration remains responsible for carrying a login across an OBS upgrade.
 
 Build the OBS 33 variant with `./build-windows.ps1 -ObsMajor 33 -ObsPath 'C:/path/to/OBS-33'`. The default build targets OBS 32.2.2. Variant build/package folders and filenames remain separate.
 
-The CEF 150 SDK is pinned to OBS 33.0.0's official `CMakePresets.json` SHA-256 (`54cd191a3f56bb1f05be22b95e1fa8041061b38bd5fe94e0776fb34dd599f341`). The OBS 33 source archive is pinned too; Qt 6.11.1 and the unchanged browser panel ABI are used by both variants.
+The OBS 33 build compiles against the CEF 150.0.20 SDK pinned in OBS 33.0.0's `CMakePresets.json` (SHA-256 `54cd191a3f56bb1f05be22b95e1fa8041061b38bd5fe94e0776fb34dd599f341`). It also accepts CEF 150.0.30 when the API hash matches. The OBS 33 source archive is pinned. Both plugin builds use Qt 6.11.1 and the same browser panel header.
 
 ## Experimental request filtering
 
@@ -39,7 +40,7 @@ Ad masking is disabled while request filtering is enabled, so a missed ad is not
 
 When output is locked, recognized YouTube Premium marketing popups are hidden without clicking their buttons and the full-window player layout is restored. Actual access and confirmation prompts remain visible. Unlocking restores promotional elements' original styles.
 
-Each CEF SDK is pinned to its matching runtime in the compatibility table, including an API-hash check before creating the browser. The build downloads the SHA-256-verified official SDK and rebuilds its wrapper with Qt's dynamic runtime. CEF's license is included under `vendor/CEF-LICENSE.txt`. Developer builds also require Python 3.10+ for the isolated loopback HTTPS fixture; the installed plugin does not require Python.
+Each build accepts the CEF versions listed in the compatibility table and checks the API hash before creating the browser. The build downloads the SHA-256-verified official SDK and rebuilds its wrapper with Qt's dynamic runtime. CEF's license is included under `vendor/CEF-LICENSE.txt`. Developer builds also require Python 3.10+ for the isolated loopback HTTPS fixture.
 
 Automated acceptance uses real Chromium, an isolated temporary profile and a loopback HTTPS server: ad delivery blocked before reaching the server, initial/API ad data removed, cookie continuity across browser recreation, access responses and signed media URL preservation, Playback pause/resume/seek, Premium-popup layout recovery and browser shutdown. The fixture's host mapping, test TLS certificate and certificate-error switch exist only in the test executable, not the plugin. No live account credentials are used in automated tests.
 
