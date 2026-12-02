@@ -2,23 +2,17 @@ param([string]$ObsPath = 'C:\Program Files\obs-studio', [ValidateSet('32','33')]
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = $PSScriptRoot
-$packageVersion = '0.1.13'
+$packageVersion = '0.1.14'
+. "$root/src/obs-runtime.ps1"
+$runtime = Get-PlaybackObsRuntime $ObsPath $ObsMajor
 $deps = Join-Path $root '.deps'
-$is33 = $ObsMajor -eq '33'
+$is33 = $runtime.IsObs33
 $build = Join-Path $root $(if ($is33) {'build-obs33'} else {'build'})
 $package = Join-Path $root $(if ($is33) {'package-obs33'} else {'package'})
 $variant = if ($is33) {'-OBS33'} else {''}
 $cefRoot = Join-Path $deps $(if ($is33) {'cef33'} else {'cef-sdk'})
 $obsHeaders = Join-Path $deps $(if ($is33) {'obs33-source/obs-studio-33.0.0'} else {'obs/obs-studio-32.2.2'})
-$browserRuntime = if ($is33) {Join-Path $ObsPath 'core/obs-browser'} else {Join-Path $ObsPath 'obs-plugins/64bit'}
-if (!(Test-Path -LiteralPath (Join-Path $browserRuntime 'libcef.dll'))) {throw 'The selected OBS browser runtime was not found.'}
-$obsVersion = (Get-Item -LiteralPath (Join-Path $ObsPath 'bin/64bit/obs64.exe')).VersionInfo
-$supportedObs = if ($is33) {'33.0.0', '33.0.1'} else {'32.2.2'}
-$actualObs = "$($obsVersion.FileMajorPart).$($obsVersion.FileMinorPart).$($obsVersion.FileBuildPart)"
-if ($actualObs -notin $supportedObs) {throw "The selected runtime must be OBS $($supportedObs -join ' or '). Choose the matching -ObsMajor and -ObsPath before building."}
-$cefVersion = (Get-Item -LiteralPath (Join-Path $browserRuntime 'libcef.dll')).VersionInfo
-$expectedCef = if ($is33) {'150.0.20'} else {'127.145.7'}
-if (("$($cefVersion.FileMajorPart).$($cefVersion.FileMinorPart).$($cefVersion.FileBuildPart)") -ne $expectedCef) {throw "The selected OBS runtime must contain CEF $expectedCef."}
+$browserRuntime = $runtime.BrowserPath
 New-Item -ItemType Directory -Force $deps | Out-Null
 $sourceArchive = Join-Path $deps $(if ($is33) {'installer-source-obs33.zip'} else {'installer-source.zip'})
 Compress-Archive -LiteralPath "$root/src", "$root/vendor", "$root/CMakeLists.txt", "$root/build-windows.ps1", "$root/install-local.ps1", "$root/resources.qrc", "$root/watch-controller.js", "$root/README.md", "$root/LICENSE" -DestinationPath $sourceArchive -Force
@@ -41,7 +35,12 @@ if ($is33) {
 } else {
   $obs = Fetch-Verified 'https://github.com/obsproject/obs-studio/archive/refs/tags/32.2.2.zip' 'obs.zip' 'F15F001F1FA526405318835F44F9910046502F496EBC3A30D5296A5018B831AA'
 }
-if ((Get-FileHash -LiteralPath "$root/vendor/browser-panel.hpp" -Algorithm SHA256).Hash -ne '519895569D7567B8677804F4031D96FF99FEE5D1164600C48DABE15F13C4A253') { throw 'Browser panel header checksum mismatch' }
+# Git may check out the pinned header with Windows line endings.
+$panel = [IO.File]::ReadAllText("$root/vendor/browser-panel.hpp").Replace("`r`n", "`n")
+$panelHasher = [Security.Cryptography.SHA256]::Create()
+try { $panelHash = [BitConverter]::ToString($panelHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($panel))).Replace('-', '') }
+finally { $panelHasher.Dispose() }
+if ($panelHash -ne '519895569D7567B8677804F4031D96FF99FEE5D1164600C48DABE15F13C4A253') { throw 'Browser panel header checksum mismatch' }
 if (!(Test-Path "$deps/qt/lib/Qt6Core.lib")) { Expand-Archive -LiteralPath $qt -DestinationPath "$deps/qt" -Force }
 if (!(Test-Path "$obsHeaders/libobs/obs.h")) { Expand-Archive -LiteralPath $obs -DestinationPath $(if ($is33) {"$deps/obs33-source"} else {"$deps/obs"}) -Force }
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"

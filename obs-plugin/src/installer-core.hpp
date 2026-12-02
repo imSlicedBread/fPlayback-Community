@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
+#include "runtime-compatibility.hpp"
 #include <windows.h>
 #include <filesystem>
 #include <fstream>
@@ -23,15 +24,15 @@ inline std::vector<unsigned char> read(const fs::path &path) {
   if (!file) throw std::runtime_error("Could not read a plugin file.");
   return {std::istreambuf_iterator<char>(file),std::istreambuf_iterator<char>()};
 }
-inline bool versionMatches(const fs::path &path, int major, int minor, int patch) {
+inline std::optional<playback_runtime::Version> fileVersion(const fs::path &path) {
   DWORD unused=0, size=GetFileVersionInfoSizeW(path.c_str(),&unused);
-  if (!size) return false;
+  if (!size) return std::nullopt;
   std::vector<unsigned char> data(size);
-  if (!GetFileVersionInfoW(path.c_str(),0,size,data.data())) return false;
+  if (!GetFileVersionInfoW(path.c_str(),0,size,data.data())) return std::nullopt;
   VS_FIXEDFILEINFO *info=nullptr; UINT length=0;
-  return VerQueryValueW(data.data(),L"\\",reinterpret_cast<void **>(&info),&length) &&
-    length>=sizeof(*info) && HIWORD(info->dwFileVersionMS)==major &&
-    LOWORD(info->dwFileVersionMS)==minor && HIWORD(info->dwFileVersionLS)==patch;
+  if (!VerQueryValueW(data.data(),L"\\",reinterpret_cast<void **>(&info),&length) || length<sizeof(*info))
+    return std::nullopt;
+  return playback_runtime::Version{HIWORD(info->dwFileVersionMS), LOWORD(info->dwFileVersionMS), HIWORD(info->dwFileVersionLS)};
 }
 inline void validate(const fs::path &root) {
   if (!root.is_absolute()) throw std::runtime_error("Choose the full OBS installation folder.");
@@ -39,15 +40,17 @@ inline void validate(const fs::path &root) {
   if (!fs::is_regular_file(obsExe) ||
       !fs::is_regular_file(root/L"bin/64bit/libobs-winrt.dll"))
     throw std::runtime_error("Choose the OBS installation folder containing bin and obs-plugins.");
-  const bool supportedObs=obs33
-    ? versionMatches(obsExe,33,0,0) || versionMatches(obsExe,33,0,1)
-    : versionMatches(obsExe,32,2,2);
-  if (!supportedObs || !versionMatches(root/L"bin/64bit/Qt6Core.dll",6,11,1))
-    throw std::runtime_error(obs33?"This installer requires OBS 33.0.0 or 33.0.1 with Qt 6.11.1. Use the matching OBS plugin installer. Nothing was changed.":"This installer requires OBS 32.2.2 with Qt 6.11.1. Use the matching OBS plugin installer. Nothing was changed.");
+  const auto obs=fileVersion(obsExe);
+  const auto expectedCef=obs ? playback_runtime::expectedCef(obs33,*obs) : std::nullopt;
+  if (!expectedCef || fileVersion(root/L"bin/64bit/Qt6Core.dll")!=playback_runtime::Version{6,11,1})
+    throw std::runtime_error(obs33?"This installer requires OBS 33.0.0 through 33.0.3 with Qt 6.11.1. Use the matching OBS plugin installer. Nothing was changed.":"This installer requires OBS 32.2.2 with Qt 6.11.1. Use the matching OBS plugin installer. Nothing was changed.");
   if(!fs::is_regular_file(browserFolder(root)/L"obs-browser.dll"))
     throw std::runtime_error("The matching OBS browser module is missing. Reinstall the complete supported OBS build; do not replace individual Chromium DLLs. Nothing was changed.");
-  if (!versionMatches(browserFolder(root)/L"libcef.dll",obs33?150:127,obs33?0:145,obs33?20:7))
-    throw std::runtime_error(obs33?"OBS browser runtime is missing or incompatible. This build requires CEF 150.0.20. Nothing was changed.":"OBS browser runtime is missing or incompatible. This build requires CEF 127.145.7. Nothing was changed.");
+  if (fileVersion(browserFolder(root)/L"libcef.dll")!=expectedCef) {
+    const auto &[major, minor, patch]=*expectedCef;
+    throw std::runtime_error("OBS browser runtime is missing or incompatible. This OBS version requires CEF " +
+      std::to_string(major) + "." + std::to_string(minor) + "." + std::to_string(patch) + ". Nothing was changed.");
+  }
 }
 inline fs::path install(const fs::path &root, const std::vector<Payload> &payloads,
                         const std::function<void(size_t)> &afterCommit={}) {

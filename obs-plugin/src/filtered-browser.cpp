@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "filtered-browser.hpp"
 #include "ad-response-policy.hpp"
+#include "runtime-compatibility.hpp"
 #include "include/cef_browser.h"
 #include "include/cef_client.h"
 #include "include/cef_request_handler.h"
@@ -26,6 +27,9 @@
 #include <cstring>
 
 namespace {
+constexpr bool obs33Build = CEF_VERSION_MAJOR == 150;
+static_assert(playback_runtime::supportedCef(obs33Build, {CEF_VERSION_MAJOR, CEF_VERSION_MINOR, CEF_VERSION_PATCH}));
+
 const char *runtimeApiHash(){
   if(cef_version_info(0)!=CEF_VERSION_MAJOR)return nullptr;
 #if CEF_VERSION_MAJOR >= 150
@@ -33,6 +37,10 @@ const char *runtimeApiHash(){
 #else
   return cef_api_hash(0);
 #endif
+}
+bool runtimeApiMatches() {
+  const auto *hash = runtimeApiHash();
+  return hash && std::strcmp(hash, CEF_API_HASH_PLATFORM) == 0;
 }
 class Task : public CefTask {
   std::function<void()> work;
@@ -244,15 +252,14 @@ public:
 
 struct FilteredBrowser::Impl {CefRefPtr<Client> client;bool started=false;};
 bool FilteredBrowser::runtimeCompatible(){
-  return cef_version_info(0)==CEF_VERSION_MAJOR&&cef_version_info(1)==CEF_VERSION_MINOR&&
-    cef_version_info(2)==CEF_VERSION_PATCH&&runtimeApiHash()&&std::strcmp(runtimeApiHash(),CEF_API_HASH_PLATFORM)==0;
+  const playback_runtime::Version actual{cef_version_info(0), cef_version_info(1), cef_version_info(2)};
+  return playback_runtime::supportedCef(obs33Build, actual) && runtimeApiMatches();
 }
 QString FilteredBrowser::runtimeCompatibilityError(){
   const auto actual=QString("%1.%2.%3").arg(cef_version_info(0)).arg(cef_version_info(1)).arg(cef_version_info(2));
-  const auto expected=QString("%1.%2.%3").arg(CEF_VERSION_MAJOR).arg(CEF_VERSION_MINOR).arg(CEF_VERSION_PATCH);
-  const auto *hash=runtimeApiHash();
+  const auto expected=obs33Build ? "150.0.20 or 150.0.30" : "127.145.7";
   return QString("Browser runtime mismatch: detected CEF %1; this plugin build requires CEF %2. API compatibility: %3. Install the matching OBS 32 or OBS 33 plugin build. Send Help > Log Files > Upload Current Log File to support. Account data was not changed.")
-    .arg(actual,expected,hash&&std::strcmp(hash,CEF_API_HASH_PLATFORM)==0?"matched":"mismatched");
+    .arg(actual,expected,runtimeApiMatches()?"matched":"mismatched");
 }
 FilteredBrowser::FilteredBrowser(QWidget *parent,const std::string &url,bool block):QWidget(parent),impl(std::make_unique<Impl>()){
   setAttribute(Qt::WA_NativeWindow);setFocusPolicy(Qt::StrongFocus);

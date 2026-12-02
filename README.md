@@ -26,9 +26,9 @@ The updater now reads the command arguments from the existing Windows Task Sched
 
 If Playback starts with Windows, extract the new ZIP to a separate folder and run **UPDATE-PLAYBACK.bat**. The updater finds the existing installation, applies the update, and restarts Playback if it was running. See [Update a station that starts with Windows](#update-a-station-that-starts-with-windows).
 
-## Included from v1.7.16 — OBS 33.0.1 installer
+## Windows OBS plugin installers
 
-The Windows x64 OBS 33 installer **0.1.13** supports **OBS 33.0.0 and 33.0.1**. It checks for Qt 6.11.1 and CEF 150.0.20 before installing. Close OBS and choose **fKey-Playback-OBS-Plugin-Setup-0.1.13-OBS33.exe**. OBS 32.2.2 uses the installer without the **-OBS33** suffix. See the [OBS plugin setup guide](obs-plugin/README.md).
+For **OBS 33.0.0 through 33.0.3**, close OBS and run **fKey-Playback-OBS-Plugin-Setup-0.1.14-OBS33.exe**. The installer checks for Qt 6.11.1 and the CEF version bundled with that OBS release. OBS 32.2.2 uses the installer without the **-OBS33** suffix. See the [OBS plugin setup guide](obs-plugin/README.md).
 
 ## Included from v1.7.15 — visible OBS auto-start
 
